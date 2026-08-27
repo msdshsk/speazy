@@ -1,0 +1,269 @@
+# Coding term glossary for katakana -> identifier correction.
+#
+# Each entry maps the ASCII form we want in the transcript to the katakana
+# readings an ASR engine plausibly emits. Readings go through kana_key() before
+# matching, so long-vowel marks, sokuon and small-kana size do not need to be
+# enumerated: リアクト covers リアークト and リィアクト too. Add a second reading
+# only when the mora themselves differ (ギットハブ vs ギッハブ).
+#
+# A reading written in latin letters is treated as an ASCII alias instead of a
+# pronunciation: it catches the case where the engine already wrote the term in
+# latin script but spelled it its own way. Case, spaces, dots, underscores and
+# hyphens are ignored when matching those, so "Node Modules" resolves without
+# being listed; only genuinely different letters need an entry.
+version: 1
+
+settings:
+  # Levenshtein similarity on the kana key. Below this a candidate is dropped.
+  min_ratio: 0.84
+  # Folding drops long-vowel marks, so keys get short fast: ユーザー -> ユザ.
+  # Two mora is the floor at which a key still carries information.
+  min_key_len: 2
+  # Below this length, only exact matches count. Fuzzy-matching a two-mora key
+  # would let ギト (Git) swallow half the katakana in a sentence.
+  exact_only_below: 4
+
+# Loanwords that read perfectly well in katakana. Listing them here documents
+# that leaving them alone was a decision, not an oversight, and the normaliser
+# refuses to rewrite them even if a fuzzy match sneaks through.
+keep_katakana:
+  - テスト
+  - データ
+  - サーバー
+  - クライアント
+  - ユーザー
+  - ファイル
+  - フォルダ
+  - ディレクトリ
+  - エラー
+  - メッセージ
+  - リスト
+  - ボタン
+  - ページ
+  - サイト
+  - ツール
+  - コード
+  - システム
+  - アプリ
+  - メモリ
+  - ディスク
+  - ネットワーク
+  - セキュリティ
+  - パフォーマンス
+  - バージョン
+  - ドキュメント
+  - コメント
+  - サンプル
+  - パターン
+  - ロジック
+  - タイミング
+
+groups:
+  languages:
+    Python: [パイソン]
+    JavaScript: [ジャバスクリプト]
+    TypeScript: [タイプスクリプト]
+    Node.js: [ノードジェイエス, ノードジェーエス]
+    Deno: [ディーノ]
+    Bun: [バン]
+    Rust: [ラスト]
+    Go: [ゴー, ゴーラン]
+    Java: [ジャバ]
+    Kotlin: [コトリン]
+    Swift: [スイフト]
+    Ruby: [ルビー]
+    PHP: [ピーエイチピー]
+    Scala: [スカラ]
+    Elixir: [エリクサー]
+    Haskell: [ハスケル]
+    Zig: [ジグ]
+
+  frameworks:
+    React: [リアクト]
+    Vue: [ビュー]
+    Svelte: [スベルト]
+    Angular: [アンギュラー]
+    Next.js: [ネクストジェイエス, ネクスト]
+    Nuxt: [ナクスト]
+    Astro: [アストロ]
+    Remix: [リミックス]
+    Vite: [ビート, ビット]
+    Webpack: [ウェブパック]
+    Rollup: [ロールアップ]
+    esbuild: [イーエスビルド]
+    Tailwind: [テールウィンド, テイルウィンド]
+    Django: [ジャンゴ]
+    Flask: [フラスク]
+    FastAPI: [ファストエーピーアイ]
+    Rails: [レイルズ]
+    Laravel: [ララベル]
+    Express: [エクスプレス]
+    NestJS: [ネストジェイエス]
+    Electron: [エレクトロン]
+    Tauri: [タウリ]
+    Flutter: [フラッター]
+
+  tools:
+    Git: [ギット]
+    GitHub: [ギットハブ, ギッハブ]
+    GitLab: [ギットラボ]
+    Docker: [ドッカー, ドッカ]
+    Kubernetes: [クーバネティス, クーベネティス]
+    Terraform: [テラフォーム]
+    Ansible: [アンシブル]
+    Jenkins: [ジェンキンス]
+    npm: [エヌピーエム]
+    pnpm: [ピーエヌピーエム]
+    yarn: [ヤーン]
+    pip: [ピップ]
+    uv: [ユーブイ]
+    poetry: [ポエトリー]
+    cargo: [カーゴ]
+    gradle: [グレイドル]
+    maven: [メイブン]
+    cmake: [シーメイク]
+    ESLint: [イーエスリント]
+    Prettier: [プリティア]
+    Biome: [バイオーム]
+    Jest: [ジェスト]
+    Vitest: [ビテスト]
+    pytest: [パイテスト]
+    Playwright: [プレイライト]
+    Cypress: [サイプレス]
+    Storybook: [ストーリーブック]
+    Vim: [ビム]
+    VSCode: [ブイエスコード]
+
+  cloud:
+    AWS: [エーダブリューエス]
+    Azure: [アジュール]
+    GCP: [ジーシーピー]
+    Lambda: [ラムダ]
+    DynamoDB: [ダイナモディービー]
+    Cloudflare: [クラウドフレア]
+    Vercel: [バーセル, ベルセル]
+    Netlify: [ネットリファイ]
+    Supabase: [スーパベース]
+    Firebase: [ファイアベース]
+
+  databases:
+    PostgreSQL: [ポスグレ, ポストグレス, ポストグレスキューエル]
+    MySQL: [マイエスキューエル]
+    SQLite: [エスキューライト]
+    MongoDB: [モンゴディービー]
+    Redis: [レディス]
+    Elasticsearch: [エラスティックサーチ]
+    Prisma: [プリズマ]
+    SQLAlchemy: [エスキューエルアルケミー]
+
+  ai:
+    Claude: [クロード]
+    Anthropic: [アンソロピック]
+    OpenAI: [オープンエーアイ]
+    Gemini: [ジェミニ]
+    Whisper: [ウィスパー]
+    Ollama: [オラマ]
+    LangChain: [ラングチェーン]
+    Hugging Face: [ハギングフェイス]
+    Transformer: [トランスフォーマー]
+    embedding: [エンベディング]
+    prompt: [プロンプト]
+    token: [トークン]
+    LLM: [エルエルエム]
+    RAG: [ラグ]
+
+  acronyms:
+    API: [エーピーアイ]
+    REST: [レスト]
+    GraphQL: [グラフキューエル]
+    JSON: [ジェイソン]
+    YAML: [ヤムル, ヤメル]
+    TOML: [トムル]
+    XML: [エックスエムエル]
+    CSV: [シーエスブイ]
+    HTTP: [エイチティーティーピー]
+    HTTPS: [エイチティーティーピーエス]
+    WebSocket: [ウェブソケット]
+    gRPC: [ジーアールピーシー]
+    OAuth: [オーオース]
+    JWT: [ジェイダブリューティー]
+    CORS: [コルス]
+    CRUD: [クラッド]
+    ORM: [オーアールエム]
+    SDK: [エスディーケー]
+    CLI: [シーエルアイ]
+    GUI: [ジーユーアイ]
+    DOM: [ドム]
+    CSS: [シーエスエス]
+    HTML: [エイチティーエムエル]
+    SQL: [エスキューエル]
+    URL: [ユーアールエル]
+    UUID: [ユーユーアイディー]
+    regex: [リージェックス, セイキヒョウゲン]
+
+  git_ops:
+    commit: [コミット]
+    push: [プッシュ]
+    merge: [マージ]
+    rebase: [リベース]
+    branch: [ブランチ]
+    stash: [スタッシュ]
+    diff: [ディフ]
+    revert: [リバート]
+    cherry-pick: [チェリーピック]
+    pull request: [プルリクエスト, プルリク]
+
+  code_jargon:
+    refactor: [リファクタ, リファクタリング]
+    deploy: [デプロイ]
+    build: [ビルド, ビルト]
+    lint: [リント]
+    mock: [モック]
+    stub: [スタブ]
+    fixture: [フィクスチャ]
+    callback: [コールバック]
+    promise: [プロミス]
+    async: [エイシンク, アシンク]
+    await: [アウェイト]
+    hook: [フック]
+    state: [ステート]
+    props: [プロップス]
+    component: [コンポーネント]
+    module: [モジュール]
+    package: [パッケージ]
+    import: [インポート]
+    export: [エクスポート]
+    interface: [インターフェース]
+    generics: [ジェネリクス]
+    closure: [クロージャ]
+    middleware: [ミドルウェア]
+    router: [ルーター]
+    endpoint: [エンドポイント]
+    payload: [ペイロード]
+    schema: [スキーマ]
+    migration: [マイグレーション]
+    cache: [キャッシュ]
+    queue: [キュー]
+    worker: [ワーカー]
+    thread: [スレッド]
+    daemon: [デーモン]
+    socket: [ソケット]
+    buffer: [バッファ]
+    stream: [ストリーム]
+    pipeline: [パイプライン]
+    boilerplate: [ボイラープレート]
+    idempotent: [イデンポテント]
+    deprecated: [デプリケーテッド]
+
+  paths:
+    node_modules: [ノードモジュールズ, ノードモジュール]
+    package.json: [パッケージジェイソン]
+    tsconfig.json: [ティーエスコンフィグ, ティーエスコンフィグジェイソン, tsconfig, ts config]
+    .gitignore: [ギットイグノア, git ignore, gitignore]
+    README: [リードミー]
+    Dockerfile: [ドッカーファイル]
+    requirements.txt: [リクワイアメンツテキスト]
+    pyproject.toml: [パイプロジェクトトムル, pyproject, py project toml]
+    localhost: [ローカルホスト]
+    stdout: [エスティーディーアウト, スタンダードアウト, std out, standard out]
+    stderr: [エスティーディーイーアールアール, スタンダードエラー, std err, standard error]

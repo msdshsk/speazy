@@ -1,0 +1,28 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Benchmark output and captured audio are reproducible, not source.
+results/
+data/eval/wav/
+data/eval/tts_out/
+
+# Weights live in ~/models/asr, never in the repo.
+*.bin
+*.gguf
+
+# Dictation transcripts and kept takes are personal data, not source.
+logs/
+data/eval/takes/
+
+# Tauri シェル
+shell/node_modules/
+shell/src-tauri/target/
+shell/src-tauri/gen/
+
+# 実行時に出る一時ログ
+*.log
+
+# 公開リポジトリに入れない退避場所（実験の残骸・個人データ・生成物）
+.tmp/

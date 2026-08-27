@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>Speazy 設定</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
+    margin: 0; padding: 20px 22px; font-size: 13px; line-height: 1.7;
+    background: Canvas; color: CanvasText;
+  }
+  h2 { font-size: 13px; margin: 22px 0 8px; font-weight: 600; letter-spacing: .04em; opacity: .65; }
+  h2:first-child { margin-top: 0; }
+  .row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .row label { min-width: 96px; opacity: .8; }
+  select, input, textarea { font: inherit; padding: 4px 7px; border-radius: 6px;
+    border: 1px solid color-mix(in srgb, CanvasText 22%, transparent);
+    background: color-mix(in srgb, CanvasText 4%, Canvas); color: inherit; }
+  textarea { width: 100%; min-height: 150px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .hint { opacity: .55; font-size: 12px; margin: 2px 0 0; }
+  .warn { color: #d97706; font-size: 12px; }
+  button { font: inherit; padding: 5px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, CanvasText 22%, transparent);
+    background: color-mix(in srgb, CanvasText 6%, Canvas); color: inherit; }
+  button:hover { background: color-mix(in srgb, CanvasText 12%, Canvas); }
+  #status { font-size: 12px; opacity: .6; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 3px 6px 3px 0; vertical-align: top; }
+  td.t { white-space: nowrap; opacity: .5; }
+  #history { max-height: 190px; overflow-y: auto; }
+</style>
+</head>
+<body>
+  <h2>状態</h2>
+  <div id="status">接続中…</div>
+
+  <h2>書き起こし</h2>
+  <div class="row">
+    <label for="fillers">フィラー除去</label>
+    <select id="fillers">
+      <option value="off">しない</option>
+      <option value="safe">安全（えっと・あのー のみ）</option>
+      <option value="aggressive">強め（まあ・なんか も）</option>
+    </select>
+  </div>
+  <p class="hint">強めは「まあまあ」のような語を壊す可能性があります。実測の差は1ポイントでした。</p>
+  <div class="row">
+    <label for="vocab">社内用語</label>
+    <input type="checkbox" id="vocab" />
+    <span class="hint">認識時に読み付きで渡し、既知の誤変換を直します</span>
+  </div>
+
+  <h2>社内用語（1行 = 表記,よみ,誤変換1|誤変換2）</h2>
+  <textarea id="terms" spellcheck="false"></textarea>
+  <p class="hint">誤変換には<strong>実際にログで見た文字列</strong>だけを入れてください。日本語として存在する語を入れると、その語を普通に使ったときに壊れます。</p>
+  <div id="risky" class="warn"></div>
+  <div class="row"><button id="save">保存</button><span id="saved" class="hint"></span></div>
+
+  <h2>履歴</h2>
+  <div id="history"></div>
+
+<script type="module">
+// Resolved at load: spz-api picks a free port rather than claiming a fixed one.
+let API = null;
+const $ = (id) => document.getElementById(id);
+const j = async (p, opt) => (await fetch(API + p, opt)).json();
+const put = (p, body) => j(p, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+async function load() {
+  try {
+    const h = await j("/health");
+    $("status").textContent = `${h.engine} / 常駐 ${Math.round(h.resident_mb)} MB / 右Alt を押しながら話す`;
+  } catch {
+    $("status").textContent = "spz-api に接続できません。`uv run spz-api` を起動すると自動で復帰します";
+    // 落ちるのではなく、繋がるまで待つ。
+    setTimeout(load, 3000);
+    return;
+  }
+  const s = await j("/settings");
+  $("fillers").value = s.fillers;
+  $("vocab").checked = s.vocabulary;
+
+  const v = await j("/vocabulary");
+  // One term per line so the whole list can be edited as text; a grid editor
+  // would be more work to build than it is to use.
+  $("terms").value = v.terms.map(t => [t.text, t.yomi, (t.fix || []).join("|")].join(",")).join("\n");
+  showRisky(v.risky);
+  await loadHistory();
+}
+
+function showRisky(risky) {
+  $("risky").textContent = risky?.length
+    ? "確認: " + risky.map(([w, r]) => `${w}→${r}`).join(" / ") + "  … 短いか、かなだけの誤変換です。実在する語だと誤爆します"
+    : "";
+}
+
+async function loadHistory() {
+  const { entries } = await j("/history?limit=20");
+  $("history").innerHTML = entries.length
+    ? "<table>" + entries.map(e =>
+        `<tr><td class="t">${(e.at || "").slice(11, 16)}</td><td>${escapeHtml(e.text || "")}</td></tr>`).join("") + "</table>"
+    : '<span class="hint">まだありません</span>';
+}
+const escapeHtml = (s) => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+$("fillers").onchange = () => put("/settings", { fillers: $("fillers").value });
+$("vocab").onchange = () => put("/settings", { vocabulary: $("vocab").checked });
+
+$("save").onclick = async () => {
+  const terms = $("terms").value.split("\n").map(l => l.trim()).filter(Boolean).map(line => {
+    const [text, yomi = "", fix = ""] = line.split(",").map(x => x.trim());
+    return { text, yomi, fix: fix ? fix.split("|").map(x => x.trim()).filter(Boolean) : [], note: "" };
+  }).filter(t => t.text);
+  const r = await put("/vocabulary", terms);
+  $("saved").textContent = `${r.count} 語を保存しました`;
+  showRisky(r.risky);
+  setTimeout(() => ($("saved").textContent = ""), 2500);
+};
+
+(async () => {
+  API = await window.__TAURI__.core.invoke("api_base").catch(() => null);
+  if (!API) {
+    $("status").textContent = "spz-api が見つかりません（起動していますか）";
+    return;
+  }
+  await load();
+  // Refresh the history whenever an utterance completes.
+  new WebSocket(API.replace(/^http/, "ws") + "/events").onmessage = (m) => {
+    try { if (JSON.parse(m.data).text) loadHistory(); } catch {}
+  };
+})();
+</script>
+</body>
+</html>

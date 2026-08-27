@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>Speazy overlay</title>
+<style>
+  /* The window itself is transparent; only the pill is drawn. Nothing here may
+     react to the pointer -- the overlay sits over whatever the user is working
+     in, and it must never intercept a click. */
+  html, body {
+    margin: 0; height: 100%;
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    pointer-events: none;
+    font-family: "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
+  }
+  #pill {
+    display: flex; align-items: center; gap: 10px;
+    height: 36px; margin: 10px auto 0; padding: 0 16px;
+    width: fit-content; min-width: 96px;
+    border-radius: 18px;
+    background: rgba(24, 24, 27, 0.82);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+    color: #f4f4f5;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity .14s ease, transform .14s ease;
+  }
+  #pill.on { opacity: 1; transform: none; }
+
+  #dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #f43f5e;
+    flex: none;
+  }
+  .decoding #dot { background: #eab308; animation: pulse 1s ease-in-out infinite; }
+  .offline #dot { background: #71717a; animation: none; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  /* Level meter: bars rather than a number, so it reads at a glance and stays
+     legible at this size. */
+  #meter { display: flex; align-items: flex-end; gap: 2px; height: 16px; }
+  #meter i {
+    width: 3px; border-radius: 1px; background: #52525b;
+    height: 3px; transition: height .06s linear, background .06s linear;
+  }
+  #meter i.lit { background: #a1a1aa; }
+
+  #label { font-size: 12px; letter-spacing: .02em; color: #d4d4d8; }
+  .decoding #meter, .offline #meter { display: none; }
+  .offline #label { color: #a1a1aa; }
+</style>
+</head>
+<body>
+  <div id="pill">
+    <span id="dot"></span>
+    <div id="meter"></div>
+    <span id="label"></span>
+  </div>
+
+<script type="module">
+const pill  = document.getElementById("pill");
+const meter = document.getElementById("meter");
+const label = document.getElementById("label");
+
+const BARS = 12;
+for (let i = 0; i < BARS; i++) meter.appendChild(document.createElement("i"));
+const bars = [...meter.children];
+
+// Fading the pill out is not enough: the window itself must go away when idle,
+// or an always-on-top window sits over everything for the rest of the session.
+// Showing it again goes through Rust, which uses SW_SHOWNOACTIVATE so that it
+// still does not take focus.
+const appWindow = window.__TAURI__?.window?.getCurrentWindow?.();
+let hideTimer = null;
+
+function render(ev) {
+  const recording = ev.state === "recording";
+  const decoding  = ev.state === "decoding";
+  pill.classList.toggle("on", recording || decoding);
+  pill.classList.toggle("decoding", decoding);
+
+  clearTimeout(hideTimer);
+  if (!recording && !decoding) {
+    // Wait out the fade so the pill does not vanish mid-transition.
+    hideTimer = setTimeout(() => appWindow?.hide(), 180);
+  }
+
+  if (decoding) { label.textContent = "変換中"; return; }
+  if (!recording) return;
+
+  const s = Math.floor(ev.elapsed || 0);
+  label.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  // Slight curve: quiet speech should still move the meter visibly.
+  const lit = Math.round(Math.pow(Math.min(1, ev.level || 0), 0.6) * BARS);
+  bars.forEach((b, i) => {
+    b.classList.toggle("lit", i < lit);
+    b.style.height = (i < lit ? 4 + i * 1.1 : 3) + "px";
+  });
+}
+
+// The service is the single source of truth for state; the shell only draws it.
+// The port is not fixed -- ask Rust, which reads it from the discovery file --
+// and reconnect on drop, so restarting spz-api on a different port recovers by
+// itself rather than leaving a dead overlay.
+async function connect() {
+  const base = await window.__TAURI__.core.invoke("api_base").catch(() => null);
+  if (!base) { setTimeout(connect, 1000); return; }
+  const ws = new WebSocket(base.replace(/^http/, "ws") + "/events");
+  ws.onmessage = (m) => { try { render(JSON.parse(m.data)); } catch {} };
+  ws.onclose = () => setTimeout(connect, 1000);
+  ws.onerror = () => ws.close();
+}
+connect();
+
+// 押したのに何も起きない、が一番わかりにくい壊れ方だった。サービスに届かな
+// かったときは、黙らずにそう出す。
+window.__TAURI__?.event?.listen?.("unreachable", () => {
+  clearTimeout(hideTimer);
+  pill.classList.remove("decoding");
+  pill.classList.add("on", "offline");
+  label.textContent = "サービス未接続";
+  hideTimer = setTimeout(() => {
+    pill.classList.remove("on", "offline");
+    setTimeout(() => appWindow?.hide(), 180);
+  }, 2600);
+});
+</script>
+</body>
+</html>

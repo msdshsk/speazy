@@ -1,0 +1,42 @@
+[package]
+name = "shell"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "shell_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# tray-icon: the resident indicator. image-png: so the tray can load our icon.
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+# Small blocking HTTP client. The shell only ever makes three calls, so a full
+# async stack would be more machinery than the job needs.
+ureq = "3"
+
+[target.'cfg(windows)'.dependencies]
+# Only for ShowWindow(SW_SHOWNOACTIVATE): Tauri's show() activates the window,
+# which would move focus away from the app the text is about to be pasted into.
+windows-sys = { version = "0.60", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+# A resident tray tool should be small and start fast. Debug build is 18.5 MB;
+# these bring it down to a couple of megabytes.
+opt-level = "s"     # optimise for size -- nothing here is compute-bound
+lto = true          # cross-crate inlining, and drops a lot of dead code
+codegen-units = 1   # better optimisation at the cost of build time
+panic = "abort"     # no unwinding tables
+strip = true        # no symbols

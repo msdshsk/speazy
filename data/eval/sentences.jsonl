@@ -1,0 +1,30 @@
+{"id": "s01", "ref": "Reactのstate hookを使ってファイルを読むcomponentを書いて", "read": "リアクトのステートフックを使ってファイルを読むコンポーネントを書いて", "terms": ["React", "state", "hook", "component"]}
+{"id": "s02", "ref": "node_modulesを消してnpm installをやり直して", "read": "ノードモジュールズを消してエヌピーエムインストールをやり直して", "terms": ["node_modules", "npm"]}
+{"id": "s03", "ref": "GitHubのpull requestにcommitをpushして", "read": "ギットハブのプルリクエストにコミットをプッシュして", "terms": ["GitHub", "pull request", "commit", "push"]}
+{"id": "s04", "ref": "PythonでFastAPIのendpointを追加してJSONを返す", "read": "パイソンでファストエーピーアイのエンドポイントを追加してジェイソンを返す", "terms": ["Python", "FastAPI", "endpoint", "JSON"]}
+{"id": "s05", "ref": "DockerfileをbuildしてKubernetesにdeployする手順を教えて", "read": "ドッカーファイルをビルドしてクーバネティスにデプロイする手順を教えて", "terms": ["Dockerfile", "build", "Kubernetes", "deploy"]}
+{"id": "s06", "ref": "TypeScriptのinterfaceとgenericsをrefactorして", "read": "タイプスクリプトのインターフェースとジェネリクスをリファクタリングして", "terms": ["TypeScript", "interface", "generics", "refactor"]}
+{"id": "s07", "ref": "PostgreSQLのmigrationをやり直してcacheをクリアして", "read": "ポスグレのマイグレーションをやり直してキャッシュをクリアして", "terms": ["PostgreSQL", "migration", "cache"]}
+{"id": "s08", "ref": "package.jsonとtsconfig.jsonのpathの設定を直して", "read": "パッケージジェイソンとティーエスコンフィグのパスの設定を直して", "terms": ["package.json", "tsconfig.json"]}
+{"id": "s09", "ref": "ClaudeのAPIをcurlで叩いてtokenの数を数えたい", "read": "クロードのエーピーアイをカールで叩いてトークンの数を数えたい", "terms": ["Claude", "API", "token"]}
+{"id": "s10", "ref": "ESLintとPrettierの設定が競合しているのでlintを直して", "read": "イーエスリントとプリティアの設定が競合しているのでリントを直して", "terms": ["ESLint", "Prettier", "lint"]}
+{"id": "s11", "ref": "Vueのcomponentをsvelteに書き換えてViteでbuildして", "read": "ビューのコンポーネントをスベルトに書き換えてビートでビルドして", "terms": ["Vue", "component", "Vite", "build"]}
+{"id": "s12", "ref": "Rustのcargo testが落ちるのでstack traceを見せて", "read": "ラストのカーゴテストが落ちるのでスタックトレースを見せて", "terms": ["Rust", "cargo"]}
+{"id": "s13", "ref": "async awaitのpromiseがreject されるcaseをmockで再現して", "read": "エイシンクアウェイトのプロミスがリジェクトされるケースをモックで再現して", "terms": ["async", "await", "promise", "mock"]}
+{"id": "s14", "ref": "AWSのLambdaからDynamoDBに書き込むSDKのサンプルが欲しい", "read": "エーダブリューエスのラムダからダイナモディービーに書き込むエスディーケーのサンプルが欲しい", "terms": ["AWS", "Lambda", "DynamoDB", "SDK"]}
+{"id": "s15", "ref": "GraphQLのschemaを直してRESTのendpointも残して", "read": "グラフキューエルのスキーマを直してレストのエンドポイントも残して", "terms": ["GraphQL", "schema", "REST", "endpoint"]}
+{"id": "s16", "ref": "Djangoのmiddlewareでrequestのpayloadをログに出したい", "read": "ジャンゴのミドルウェアでリクエストのペイロードをログに出したい", "terms": ["Django", "middleware", "payload"]}
+{"id": "s17", "ref": "pytestのfixtureが共有されないのでstubに差し替えて", "read": "パイテストのフィクスチャが共有されないのでスタブに差し替えて", "terms": ["pytest", "fixture", "stub"]}
+{"id": "s18", "ref": "gitのbranchをrebaseしてmerge conflictを解消して", "read": "ギットのブランチをリベースしてマージコンフリクトを解消して", "terms": ["git", "branch", "rebase", "merge"]}
+{"id": "s19", "ref": "Redisのqueueを使ってworkerをthreadで並列化して", "read": "レディスのキューを使ってワーカーをスレッドで並列化して", "terms": ["Redis", "queue", "worker", "thread"]}
+{"id": "s20", "ref": "OAuthのJWTのtokenがCORSで弾かれる原因を調べて", "read": "オーオースのジェイダブリューティーのトークンがコルスで弾かれる原因を調べて", "terms": ["OAuth", "JWT", "token", "CORS"]}
+{"id": "s21", "ref": "Next.jsのrouterをapp routerに移行してdeployし直して", "read": "ネクストジェイエスのルーターをアップルーターに移行してデプロイし直して", "terms": ["Next.js", "router", "deploy"]}
+{"id": "s22", "ref": "Whisperのmodelをlocalhostのserverで動かしてstdoutに出す", "read": "ウィスパーのモデルをローカルホストのサーバーで動かしてエスティーディーアウトに出す", "terms": ["Whisper", "localhost", "stdout"]}
+{"id": "s23", "ref": "YAMLの設定をTOMLに書き換えてpyproject.tomlにまとめて", "read": "ヤムルの設定をトムルに書き換えてパイプロジェクトトムルにまとめて", "terms": ["YAML", "TOML", "pyproject.toml"]}
+{"id": "s24", "ref": "CSSのDOMの構造を見てHTMLのbuttonのstyleを直して", "read": "シーエスエスのドムの構造を見てエイチティーエムエルのボタンのスタイルを直して", "terms": ["CSS", "DOM", "HTML"]}
+{"id": "s25", "ref": "Playwrightのtestでcallbackが呼ばれないのでdebugして", "read": "プレイライトのテストでコールバックが呼ばれないのでデバッグして", "terms": ["Playwright", "callback"]}
+{"id": "s26", "ref": "SQLAlchemyのORMのsessionが閉じないのでclosureを見直して", "read": "エスキューエルアルケミーのオーアールエムのセッションが閉じないのでクロージャを見直して", "terms": ["SQLAlchemy", "ORM", "closure"]}
+{"id": "s27", "ref": "Ollamaでembeddingを作ってRAGのpipelineに流したい", "read": "オラマでエンベディングを作ってラグのパイプラインに流したい", "terms": ["Ollama", "embedding", "RAG", "pipeline"]}
+{"id": "s28", "ref": ".gitignoreにdistを追加してREADMEも更新して", "read": "ギットイグノアにディストを追加してリードミーも更新して", "terms": [".gitignore", "README"]}
+{"id": "s29", "ref": "WebSocketのstreamのbufferが溢れるのでdaemon側を直して", "read": "ウェブソケットのストリームのバッファが溢れるのでデーモン側を直して", "terms": ["WebSocket", "stream", "buffer", "daemon"]}
+{"id": "s30", "ref": "Electronのmain processからCLIのcommandを呼びたい", "read": "エレクトロンのメインプロセスからシーエルアイのコマンドを呼びたい", "terms": ["Electron", "CLI"]}
