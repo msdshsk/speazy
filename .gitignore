@@ -16,6 +16,10 @@ data/eval/tts_out/
 logs/
 data/eval/takes/
 
+# PyInstaller の出力。packaging/spz-api.spec から再生成できる
+dist/
+build/
+
 # Tauri シェル
 shell/node_modules/
 shell/src-tauri/target/

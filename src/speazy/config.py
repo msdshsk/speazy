@@ -9,8 +9,15 @@ rather than inventing a second convention.
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# A frozen build has no repo. PyInstaller unpacks the package into a temporary
+# directory (onefile) or an ``_internal`` folder beside the executable
+# (onedir), so walking up from ``__file__`` lands in the install directory
+# rather than in a checkout that is not there.
+FROZEN = bool(getattr(sys, "frozen", False))
 
 # Shared model root. Override with CODING_VOICE_MODELS to relocate everything.
 MODEL_ROOT = Path(os.environ.get("CODING_VOICE_MODELS") or (Path.home() / "models"))
@@ -19,7 +26,7 @@ ASR_ROOT = MODEL_ROOT / "asr"
 # project share one cache instead of filling both ~/.cache and ~/models.
 HF_HOME = MODEL_ROOT / "hf"
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(sys._MEIPASS) if FROZEN else Path(__file__).resolve().parents[2]
 DATA_DIR = REPO_ROOT / "data"
 EVAL_DIR = DATA_DIR / "eval"
 RESULTS_DIR = REPO_ROOT / "results"
@@ -28,6 +35,52 @@ RESULTS_DIR = REPO_ROOT / "results"
 # the server is shared between tools, so its record cannot belong to one
 # checkout.
 STATE_DIR = Path(os.environ.get("CODING_VOICE_STATE") or (Path.home() / ".speazy"))
+
+# Files the user edits, and files we append to. In a checkout that is the repo,
+# so ``logs/`` and ``data/vocabulary.yaml`` stay where the README says they
+# are. A frozen build may sit under Program Files -- unwritable -- and is
+# replaced wholesale on upgrade, so its writable files belong beside the state.
+USER_ROOT = STATE_DIR if FROZEN else REPO_ROOT
+
+
+def user_data_file(name: str) -> Path:
+    """A writable copy of ``data/<name>``, seeded from the bundled one.
+
+    Only does anything on a frozen build: in a checkout the two paths are the
+    same file, and copying it onto itself would be a way to lose it.
+    """
+    target = USER_ROOT / "data" / name
+    if not target.exists():
+        source = DATA_DIR / name
+        if source.is_file() and source != target:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+    return target
+
+
+def describe() -> dict:
+    """Every path the setup screen needs, as plain strings.
+
+    The shell has to know where the model and the llama.cpp binary go before
+    either exists, and it cannot ask a service that will not start until they
+    do. The alternative -- restating this layout in Rust -- means two copies of
+    the same convention drifting apart in silence, and the failure mode is
+    downloading a gigabyte into a directory nothing reads. So the shell runs
+    `spz-api --paths` and is told.
+    """
+    spec = ENGINES[DEFAULT_ENGINE]
+    return {
+        "engine": spec.key,
+        "model_root": str(MODEL_ROOT),
+        "asr_root": str(ASR_ROOT),
+        "state_dir": str(STATE_DIR),
+        "user_root": str(USER_ROOT),
+        # Backend is fixed to cpu: measured, the Vulkan build is slower here,
+        # so there is nothing for the user to choose between.
+        "llama_dir": str(ASR_ROOT / "llama.cpp" / spec.options.get("backend", "cpu")),
+        "model": str(spec.path),
+        "mmproj": str(spec.options["mmproj"]),
+    }
 
 
 def prepare_env() -> None:
@@ -151,6 +204,12 @@ ENGINES: dict[str, EngineSpec] = {
         options={"n_threads": 8},
     ),
 }
+
+
+# What everything defaults to. Lives here rather than in server.py because the
+# setup screen needs to know which engine's files to fetch, and config is the
+# layer both of them already import.
+DEFAULT_ENGINE = "qwen-gguf"
 
 
 @dataclass(frozen=True)

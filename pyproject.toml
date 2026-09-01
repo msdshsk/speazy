@@ -30,6 +30,9 @@ qwen = ["transformers>=4.57", "torch>=2.5", "accelerate>=1.0", "librosa>=0.10"]
 record = ["sounddevice>=0.4.7"]
 hotkey = ["pynput>=1.7.7", "pyperclip>=1.9"]
 api = ["fastapi>=0.115", "uvicorn>=0.32", "websockets>=13", "pydantic>=2.9"]
+# scripts/fetch_models.py only. Nothing at runtime imports this -- the app
+# fetches weights from its own setup screen, which speaks plain HTTPS.
+fetch = ["huggingface-hub>=0.26"]
 
 [project.scripts]
 spz-bench = "speazy.bench.run:main"
@@ -56,5 +59,9 @@ packages = ["src/speazy"]
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+]
+# Only needed to build the distributable service exe; see packaging/spz-api.spec.
+packaging = [
+    "pyinstaller>=6.11",
 ]
 # torch/ctranslate2 wheels are large; keep the venv local to the project.

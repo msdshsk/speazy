@@ -39,14 +39,16 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from . import discovery
-from .config import REPO_ROOT
+from .config import USER_ROOT, user_data_file
 from .server import base_url, is_running
 from .server import start as start_model_server
 from .session import Event, Session, Settings
 from .vocabulary import Term, Vocabulary
 
-LOG_PATH = REPO_ROOT / "logs" / "dictation.jsonl"
-VOCAB_PATH = REPO_ROOT / "data" / "vocabulary.yaml"
+# Both are written to, so they follow USER_ROOT rather than the code: a frozen
+# build's own directory may be read-only, and is replaced on upgrade.
+LOG_PATH = USER_ROOT / "logs" / "dictation.jsonl"
+VOCAB_PATH = USER_ROOT / "data" / "vocabulary.yaml"
 
 
 class SettingsIn(BaseModel):
@@ -206,7 +208,23 @@ def main() -> int:
         "returns it, for a shell that wants to deliver it itself",
     )
     p.add_argument("--no-autostart", action="store_true")
+    p.add_argument(
+        "--paths",
+        action="store_true",
+        help="設置先を JSON で出して終わる。シェルのセットアップ画面が、"
+        "モデルがまだ無い状態で置き場所を知るために使う",
+    )
     args = p.parse_args()
+
+    if args.paths:
+        # Deliberately before anything touches the model server: this has to
+        # answer on a machine where nothing has been downloaded yet.
+        import json
+
+        from .config import describe
+
+        print(json.dumps(describe(), ensure_ascii=False))
+        return 0
 
     import uvicorn
 
@@ -230,10 +248,13 @@ def main() -> int:
 
         deliver = Typist("paste").deliver
 
+    # Seeds the user's copy from the bundled defaults the first time; a no-op
+    # in a checkout, where the two are the same file.
+    vocab_path = user_data_file("vocabulary.yaml")
     session = Session(
         url,
         Settings(fillers=args.fillers, output=args.output),
-        vocabulary_path=VOCAB_PATH,
+        vocabulary_path=vocab_path,
         log_path=LOG_PATH,
         deliver=deliver,
     )
@@ -245,7 +266,7 @@ def main() -> int:
     print(f"spz-api on http://127.0.0.1:{port}  (docs at /docs)", flush=True)
     try:
         uvicorn.run(
-            build_app(session, VOCAB_PATH),
+            build_app(session, vocab_path),
             host="127.0.0.1",
             port=port,
             log_level="warning",

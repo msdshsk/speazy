@@ -34,7 +34,9 @@ from pathlib import Path
 
 import yaml
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "vocabulary.yaml"
+from .config import DATA_DIR
+
+DEFAULT_PATH = DATA_DIR / "vocabulary.yaml"
 
 # A term whose fix candidates contain kana-only or common strings is a risk;
 # warn rather than silently accept it.

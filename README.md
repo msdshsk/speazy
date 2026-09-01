@@ -44,8 +44,13 @@ cd shell/src-tauri && cargo build --release
 `[profile.release]` で `opt-level="s"` / `lto` / `strip` を効かせてある。
 このシェルは計算をしないので、速度より大きさを優先したほうが理に適う。
 
-シェルは spz-api への疎通が 20 秒途切れると自分で終了する。
-起動元が後始末に失敗しても、応答しないトレイアイコンだけが residual に残らない。
+シェルは**起動元の pid** を見ていて、それが消えたら自分も畳む。Ctrl+C で
+`start.ps1` の後始末が走らなかった場合に、応答しないトレイアイコンだけが
+residual に残らないため。
+
+疎通が切れただけでは終了しない（トレイの説明が「未接続」に変わる）。
+以前は落ちる作りだったが、「起動元が死んだ」と「spz-api が再起動中」を
+区別できず、読んでいる最中にウィンドウごと消えるのが最悪の壊れ方だった。
 
 `uv run spz-daemon` は Python だけで完結する代替の入口。シェルを
 ビルドしていない環境や、UI が要らない場面で使う。
@@ -142,15 +147,18 @@ Layer B が本体で、Layer A は補助。ベンチマークは 2 回のデコ�
 推奨構成（qwen-gguf）は torch も faster-whisper も要らない。
 
 ```bash
-uv sync --extra record --extra hotkey             # 録音とホットキーだけ
+uv sync --extra record --extra hotkey --extra fetch   # 録音・ホットキー・取得
 uv run py scripts/fetch_llama_cpp.py              # llama.cpp のバイナリ
 uv run py scripts/fetch_models.py qwen-gguf       # Q8_0 GGUF + mmproj (1.0 GB)
 ```
 
+`fetch` は `scripts/fetch_models.py` が使う huggingface-hub だけを入れる
+（実行時には使わない。アプリ側のセットアップ画面は素の HTTPS で落とす）。
+
 比較用に他のエンジンも入れる場合:
 
 ```bash
-uv sync --extra whisper --extra qwen --extra record --extra hotkey
+uv sync --extra whisper --extra qwen --extra record --extra hotkey --extra fetch
 uv run py scripts/fetch_models.py                 # 全モデル (約 5 GB)
 uv run py scripts/fetch_whisper_cpp.py            # whisper.cpp のバイナリ
 uv run py scripts/fetch_llama_cpp.py --backend vulkan   # iGPU 版も試すなら
@@ -159,6 +167,79 @@ uv run py scripts/fetch_llama_cpp.py --backend vulkan   # iGPU 版も試すな�
 モデルの置き場所は `CODING_VOICE_MODELS` で変更できる（既定 `~/models`）。
 Hugging Face のキャッシュも `~/models/hf` に寄せてあるので、
 `~/.cache` と二重に持たない。
+
+### 配布用インストーラ
+
+上は開発用の手順で、渡す相手に uv とこのリポジトリを要求する。それが要らない
+インストーラは 2 段で作る:
+
+```bash
+pwsh scripts/build_installer.ps1
+# -> shell/src-tauri/target/release/bundle/nsis/Speazy_0.1.0_x64-setup.exe
+```
+
+1. `packaging/spz-api.spec` で spz-api を PyInstaller で凍結する。Python
+   ランタイムに加えて **PortAudio と libsndfile が同梱される**ので、入れる側に
+   Python は要らない（72 MB / hidden import の指定は不要だった）
+2. `cargo tauri build` が `dist/spz-api/` をリソースとして NSIS に載せる。
+   出来上がりは 25.8 MB
+
+シェルは起動時に**同梱の spz-api を優先し**、無ければ従来どおり
+`uv run spz-api` に落ちる（`shell/src-tauri/src/service.rs` の `resolve`）。
+チェックアウトで開発している間の挙動は変わらない。
+
+凍結した spz-api には自己診断が付いている。新しい PC でマイクが見えない、
+モデルが無い、といった切り分けはこれで済む:
+
+```bash
+dist/spz-api/spz-api.exe --selftest
+```
+
+### 初回セットアップ画面
+
+インストーラは 26 MB、モデルは 1.0 GB。この差はインストーラを太らせても
+埋まらないので、**アプリ内の画面で取りに行く**。渡された側がコマンドを
+1 つも打たずに済むことが要件（`shell/src-tauri/src/setup.rs` と
+`shell/src/setup.html`）。
+
+初回起動時、必要なものが揃っていなければ**サービスを起こす代わりに
+この画面が開く**。揃っていれば何も出ない。トレイの「セットアップ…」から
+いつでも開ける。落とすのは 2 つだけ:
+
+| | 出どころ | 大きさ |
+|---|---|---|
+| llama.cpp (Windows x64 CPU) | GitHub Releases `b10731` 固定 | 18 MB |
+| Qwen3-ASR Q8_0 + mmproj | HF `unslothai/Qwen3-ASR-0.6B-GGUF` | 1.0 GB |
+
+どちらもアカウント・トークン・ライセンス同意が要らない。**ログイン導線は
+作らない。**
+
+置き場所は Rust では決めない。`spz-api --paths` に聞く。同じ規約を 2 か所に
+書くと黙ってずれ、その壊れ方は「1 GB を誰も読まない場所に置く」になる。
+
+取得の作法は 3 つ。効かせ方を間違えたときの代償が大きい順:
+
+- **SHA-256 を検証してから正式な名前にする。** 途中で切れた GGUF が正しい
+  名前で残ると、次回は「ある」と判定され、ずっと離れた場所で失敗する。
+  実測で確認済み: 先頭 100 MB をわざと壊すと、サイズは一致しても照合で
+  止まり、`.part` は削除されて再取得はやり直しになる
+- **Range で再開する。** 中止しても取得済みは残り、続きから再開する
+  （HF の CDN リダイレクトを越えて効くことを実測）。画面も
+  「残り 110 MB / 214 MB」と、実際に転送される量を出す
+- **書庫の形を推測しない。** zip は `llama-server.exe` を実際に探して均す
+
+終わると**その場でサービスが起動する**。再起動を促さないのは、この画面の
+目的が「利用者に何も要求しないこと」だから。
+
+凍結ビルドは書き込むファイルの置き場所が変わる。インストール先は読み取り専用
+でありうるし、更新のたびに丸ごと入れ替わるため:
+
+| | チェックアウト | インストール版 |
+|---|---|---|
+| 口述ログ | `logs/dictation.jsonl` | `~/.speazy/logs/dictation.jsonl` |
+| 用語集 | `data/vocabulary.yaml` | `~/.speazy/data/vocabulary.yaml`（初回に複製） |
+
+コード署名はしていないので、SmartScreen が「発行元不明」と出る。
 
 ## 使う
 
@@ -209,9 +290,24 @@ spz-server status
 spz-server stop
 ```
 
-`spz-daemon` はサーバが居なければ起こし、**終了しても落とさない**。
-次に使うフロントエンドがまた 1.2 GB 読み直さずに済むため。
-止めるのは `spz-server stop` の役目。
+### 誰が止めるのか — 起こした側が解放する
+
+サーバは共有されるので、「使い終わったら止める」では早すぎる。規則は
+**起こした側が解放する**、それだけ。
+
+| | 起動時 | 終了時 |
+|---|---|---|
+| シェル（トレイ / F8 / `start.ps1`） | 居なければ起こす | **自分が起こしたものだけ解放する** |
+| `spz-daemon` | 居なければ起こす | 残す（`spz-server stop` で解放） |
+
+シェル側はこの判定を**書いていない**。`service.rs` の後始末は spz-api の
+プロセスツリーを辿るだけで、他のツールが起こしたサーバには**到達しようが
+ない** — spz-api はそれに相乗りするだけで spawn しないので、Windows の
+親子関係の上で子孫にならないため。忘れうるチェックではなく、構造で保証される。
+
+`spz-daemon` だけ残すのは、開発中に何度も起こし直す入口だから（1 回 3.8 秒 /
+1.2 GB を毎回払わずに済む）。`spz-server stop` は**記録されたサーバを、誰が
+起こしたかに関わらず**止めるので、こちらは明示操作として扱う。
 
 HTTP なので、このリポジトリ以外からも同じサーバを使える:
 
@@ -528,8 +624,11 @@ polish モードはコードとして残してある。ハードウェアが変�
 
 ## 終了とプロセスの後始末
 
-`llama-server` は別プロセスで動くので、**デーモンが終わるときに必ず落とす**
-必要がある。落とし損ねると 1 GB 常駐したまま誰も使わないサーバが残る。
+この節は `llama-server` をデーモンが**所有していた**頃の話で、今は
+`spz-daemon` は共有サーバに相乗りするだけ（`engine.unload()` は
+`attached` フラグで no-op になる）。所有権の現在の規則は上の
+「誰が止めるのか」を見ること。以下の signal の扱いはデーモン自身の
+停止として今も有効。
 
 - Ctrl+C（SIGINT）、Ctrl+Break（SIGBREAK）、`taskkill`（SIGTERM）を
   すべて同じ停止イベントに集約している。SIGBREAK と SIGTERM は Python の

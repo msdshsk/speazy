@@ -1,7 +1,7 @@
 //! The native shell: the parts only the OS can do.
 //!
-//! Everything about audio, transcription and text repair lives in the Python
-//! service on 127.0.0.1:8130. This process owns exactly three things, because
+//! Everything about audio, transcription and text repair lives in the spz-api
+//! service on loopback. This process owns exactly three things, because
 //! they are the three that cannot be written once and shared:
 //!
 //! * a global hotkey that fires when nothing of ours has focus,
@@ -15,6 +15,7 @@
 
 mod hotkey;
 mod service;
+mod setup;
 
 use std::sync::mpsc::channel;
 
@@ -26,6 +27,7 @@ use tauri::{
 
 use hotkey::{vk, KeyEvent};
 use service::Service;
+use setup::Setup;
 
 const OVERLAY: &str = "overlay";
 
@@ -104,7 +106,14 @@ fn api_base() -> Option<String> {
 pub fn run() {
     tauri::Builder::default()
         .manage(Service::default())
-        .invoke_handler(tauri::generate_handler![api_base])
+        .manage(Setup::default())
+        .invoke_handler(tauri::generate_handler![
+            api_base,
+            service_start,
+            setup::setup_status,
+            setup::setup_run,
+            setup::setup_cancel,
+        ])
         .setup(move |app| {
             let handle = app.handle().clone();
 
@@ -131,7 +140,9 @@ pub fn run() {
 
             let quit = MenuItem::with_id(app, "quit", "終了", true, None::<&str>)?;
             let settings = MenuItem::with_id(app, "settings", "設定…", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&settings, &quit])?;
+            let setup_item =
+                MenuItem::with_id(app, "setup", "セットアップ…", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&settings, &setup_item, &quit])?;
 
             TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().unwrap().clone())
@@ -141,11 +152,21 @@ pub fn run() {
                 .on_menu_event(move |app, event| match event.id().as_ref() {
                     "quit" => app.exit(0),
                     "settings" => open_settings(app),
+                    "setup" => open_setup(app),
                     _ => {}
                 })
                 .build(app)?;
 
-            ensure_service(&handle);
+            // The model is a gigabyte, so it cannot ship in the installer. On a
+            // machine where it has not been fetched yet, starting the service
+            // would only produce a tray icon that says "未接続" and no way to
+            // find out why -- so the setup window opens instead, and the
+            // service is started once it has something to load.
+            if setup::is_ready(&handle) {
+                ensure_service(&handle);
+            } else {
+                open_setup(&handle);
+            }
             spawn_push_to_talk(handle.clone(), talk_key());
             spawn_connection_watch(handle);
             Ok(())
@@ -217,12 +238,13 @@ fn spawn_connection_watch(app: AppHandle) {
     });
 }
 
-/// Make sure the Python service is up, starting it if nothing answers.
+/// Make sure the service is up, starting it if nothing answers.
 ///
 /// Reachable already means somebody else owns it -- another shell, or a
 /// developer running `uv run spz-api` in a terminal -- so we attach and leave
 /// its lifetime alone. Only a service we started ourselves gets stopped on the
-/// way out.
+/// way out. Which of the two ways it gets started is `service::resolve`'s
+/// problem, not this function's.
 fn ensure_service(app: &AppHandle) {
     if api_url().is_some_and(|base| {
         ureq::get(&format!("{base}/health"))
@@ -234,19 +256,55 @@ fn ensure_service(app: &AppHandle) {
     }) {
         return;
     }
-    let Some(root) = service::project_root() else {
-        eprintln!("プロジェクトが見つかりません（CODING_VOICE_HOME を設定してください）");
+    let Some(launch) = service::resolve(app) else {
+        eprintln!(
+            "spz-api が見つかりません。インストール版なら入れ直し、チェックアウトなら CODING_VOICE_HOME を設定してください"
+        );
         return;
     };
-    match service::spawn(&root) {
+    match service::spawn(&launch) {
         Ok(child) => {
             if let Ok(mut guard) = app.state::<Service>().0.lock() {
                 *guard = Some(child);
             }
         }
-        // uv が無い、という一番ありがちな失敗。連絡手段はトレイしかないので、
-        // 未接続表示にそのまま任せる。
-        Err(err) => eprintln!("spz-api を起動できませんでした: {err}"),
+        // 一番ありがちな失敗は、チェックアウトで動かしていて uv が無いこと。
+        // 連絡手段はトレイしかないので、未接続表示にそのまま任せ、どちらの
+        // 経路で失敗したのかだけログに残す。
+        Err(err) => eprintln!("spz-api を起動できませんでした（{}）: {err}", launch.describe()),
+    }
+}
+
+/// Start the service now that setup has produced something for it to load.
+///
+/// The setup window calls this when it finishes, so the first run goes
+/// straight from "downloaded" to "ready" without asking anyone to restart.
+#[tauri::command]
+fn service_start(app: AppHandle) {
+    ensure_service(&app);
+}
+
+/// Open the setup window, creating it the first time.
+///
+/// Focused, unlike the overlay: this one is asking for a decision, and on the
+/// first run it is the only thing on screen that explains why nothing works
+/// yet.
+fn open_setup(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("setup") {
+        let _ = win.show();
+        let _ = win.set_focus();
+        return;
+    }
+    match WebviewWindowBuilder::new(app, "setup", WebviewUrl::App("setup.html".into()))
+        .title("Speazy のセットアップ")
+        .inner_size(520.0, 560.0)
+        .resizable(true)
+        .build()
+    {
+        Ok(win) => {
+            let _ = win.set_focus();
+        }
+        Err(err) => eprintln!("セットアップ画面を開けませんでした: {err}"),
     }
 }
 

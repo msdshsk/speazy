@@ -28,11 +28,12 @@ import urllib.request
 from pathlib import Path
 
 from . import discovery
-from .config import ENGINES, EngineSpec
+from .config import DEFAULT_ENGINE, ENGINES, EngineSpec
 from .llama_server import find_binary
 
 SERVICE = discovery.MODEL_SERVICE
-DEFAULT_ENGINE = "qwen-gguf"
+# DEFAULT_ENGINE moved to config (the setup screen needs it too) but is still
+# imported above, so `server.DEFAULT_ENGINE` keeps working for existing callers.
 
 
 def resolve_port(port: int | None = None) -> int | None:

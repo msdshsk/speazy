@@ -11,16 +11,16 @@ The same glossary feeds both correction layers:
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
-import re
-
+from .config import DATA_DIR
 from .kana import kana_key
 
-DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "glossary.yaml"
+DEFAULT_PATH = DATA_DIR / "glossary.yaml"
 
 # Sentinel stored in the index for readings we must never rewrite.
 KEEP = object()

@@ -15,13 +15,31 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "publisher": "msdshsk",
+    "homepage": "https://github.com/msdshsk/speazy",
+    "category": "Productivity",
+    "copyright": "Copyright (c) 2026 msdshsk",
+    "license": "MIT",
+    "licenseFile": "../../LICENSE",
+    "shortDescription": "CPU だけで動く日本語の音声入力",
+    "longDescription": "右Alt を押しながら話し、離すと書き起こしがアクティブなウィンドウに貼り付きます。認識はローカルで完結し、GPU もクラウドも要りません。",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "../../dist/spz-api/": "spz-api/"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Japanese", "English"],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }

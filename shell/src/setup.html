@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>Speazy のセットアップ</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
+    margin: 0; padding: 20px 22px; font-size: 13px; line-height: 1.7;
+    background: Canvas; color: CanvasText;
+  }
+  h2 { font-size: 13px; margin: 22px 0 8px; font-weight: 600; letter-spacing: .04em; opacity: .65; }
+  h2:first-of-type { margin-top: 0; }
+  .lead { margin: 0 0 4px; }
+  .hint { opacity: .55; font-size: 12px; margin: 2px 0 0; }
+  .warn { color: #d97706; font-size: 12px; margin: 8px 0 0; }
+  .error { color: #dc2626; font-size: 12px; margin: 8px 0 0; white-space: pre-wrap; }
+  .ok { color: #16a34a; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: baseline; gap: 8px; padding: 3px 0;
+       border-bottom: 1px solid color-mix(in srgb, CanvasText 8%, transparent); }
+  li .mark { width: 1.2em; text-align: center; opacity: .7; }
+  li .name { flex: 1; }
+  li .size { opacity: .5; font-size: 12px; font-variant-numeric: tabular-nums; }
+  li.on .name { opacity: .55; }
+  .where { font-size: 12px; opacity: .6; word-break: break-all; }
+  .bar { height: 6px; border-radius: 3px; margin: 8px 0 4px;
+         background: color-mix(in srgb, CanvasText 12%, transparent); overflow: hidden; }
+  .bar > div { height: 100%; width: 0; border-radius: 3px; background: #2563eb; transition: width .2s; }
+  .bytes { font-size: 12px; opacity: .6; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 8px; margin-top: 18px; }
+  button { font: inherit; padding: 5px 14px; border-radius: 6px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, CanvasText 22%, transparent);
+    background: color-mix(in srgb, CanvasText 6%, Canvas); color: inherit; }
+  button:hover:not(:disabled) { background: color-mix(in srgb, CanvasText 12%, Canvas); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+</style>
+</head>
+<body>
+  <p class="lead">音声認識に使うモデルを取り出します。<strong>コマンドの操作は要りません。</strong></p>
+  <p class="hint">
+    モデルは 1 GB あるためインストーラには入れていません。ここで一度だけ取得すれば、
+    以降はこの画面を開く必要はありません。認識はすべてこの PC の中で動き、
+    話した内容が外に出ることはありません。
+  </p>
+
+  <h2>取得するもの</h2>
+  <ul id="items"><li><span class="name">確認しています…</span></li></ul>
+  <p class="where" id="where"></p>
+  <p class="warn" id="space" hidden></p>
+
+  <h2 id="progress-head" hidden>経過</h2>
+  <div id="progress" hidden>
+    <div id="stage"></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div class="bytes" id="bytes"></div>
+  </div>
+
+  <p class="hint" id="notice" hidden></p>
+  <p class="error" id="error" hidden></p>
+  <p class="hint ok" id="done" hidden>準備ができました。右Alt を押しながら話してください。</p>
+
+  <div class="actions">
+    <button id="run" class="primary" disabled>確認しています…</button>
+    <button id="cancel" hidden>中止</button>
+    <button id="close" hidden>閉じる</button>
+  </div>
+
+<script type="module">
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+
+const size = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB");
+
+// An interrupted attempt is kept, so say what is actually left rather than
+// quoting the full size of a file that is already three quarters here.
+const describe = (i) =>
+  i.present ? "取得済み" : i.have > 0 ? `残り ${size(i.bytes - i.have)} / ${size(i.bytes)}` : size(i.bytes);
+
+let status = null;
+let running = false;
+
+async function refresh() {
+  try {
+    status = await invoke("setup_status");
+  } catch (e) {
+    // Being unable to ask is itself the finding: it means the service that
+    // knows where files go is not runnable, and no download would help.
+    show(String(e));
+    $("run").textContent = "確認できません";
+    return;
+  }
+  // Deliberately not clearing #error here. refresh() runs right after a run
+  // ends, including when it ended badly -- wiping the message on the way past
+  // is how the reason for a failure disappears before it can be read.
+  $("items").innerHTML = status.items.map((i) => `
+    <li class="${i.present ? "on" : ""}">
+      <span class="mark">${i.present ? "✓" : "·"}</span>
+      <span class="name">${escapeHtml(i.label)}</span>
+      <span class="size">${describe(i)}</span>
+    </li>`).join("");
+  $("where").textContent = `保存先: ${status.modelRoot}（空き ${size(status.freeBytes)}）`;
+
+  const short = status.remainingBytes > 0 && status.freeBytes < status.remainingBytes * 1.2;
+  $("space").hidden = !short;
+  if (short) {
+    $("space").textContent =
+      `空き容量が足りない可能性があります（必要 ${size(status.remainingBytes)} / 空き ${size(status.freeBytes)}）。`;
+  }
+
+  $("done").hidden = !status.ready;
+  $("close").hidden = !status.ready;
+  const run = $("run");
+  run.disabled = running || status.ready;
+  run.textContent = status.ready
+    ? "準備できています"
+    : `${size(status.remainingBytes)} を取得する`;
+}
+
+// Stopping on purpose is not a failure, and colouring it red says it was.
+// Everything already downloaded is kept, so the honest wording is "resumable".
+function show(message) {
+  const cancelled = message.includes("中止");
+  const target = cancelled ? "notice" : "error";
+  $(target).hidden = false;
+  $(target).textContent = cancelled ? message + "。取得済みの分はそのまま残ります" : message;
+}
+
+const escapeHtml = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+listen("setup-progress", ({ payload }) => {
+  switch (payload.type) {
+    case "stage":
+      $("stage").textContent = payload.label || "";
+      break;
+    case "progress": {
+      const pct = payload.total > 0 ? (payload.downloaded / payload.total) * 100 : 0;
+      $("fill").style.width = Math.min(100, pct).toFixed(1) + "%";
+      $("bytes").textContent = `${payload.label} — ${size(payload.downloaded)} / ${size(payload.total)}`;
+      break;
+    }
+    case "verify":
+      // Hashing a gigabyte takes a couple of seconds. Saying so beats a bar
+      // that sits at 100% while the window looks frozen.
+      $("stage").textContent = `${payload.label} を照合しています`;
+      $("bytes").textContent = "";
+      break;
+    case "done":
+      $("stage").textContent = "";
+      $("bytes").textContent = "";
+      break;
+  }
+});
+
+$("run").onclick = async () => {
+  running = true;
+  $("run").disabled = true;
+  $("run").textContent = "取得しています…";
+  $("cancel").hidden = false;
+  $("progress-head").hidden = false;
+  $("progress").hidden = false;
+  $("error").hidden = true;
+  $("notice").hidden = true;
+  try {
+    await invoke("setup_run");
+    // Start the service here rather than asking for a restart: everything it
+    // needs now exists, and the point of this screen is that nothing else is
+    // required of the user.
+    await invoke("service_start");
+  } catch (e) {
+    show(String(e));
+  } finally {
+    running = false;
+    $("cancel").hidden = true;
+    $("fill").style.width = "0";
+    await refresh();
+  }
+};
+
+$("cancel").onclick = () => invoke("setup_cancel");
+$("close").onclick = () => window.__TAURI__.window.getCurrentWindow().close();
+
+refresh();
+</script>
+</body>
+</html>

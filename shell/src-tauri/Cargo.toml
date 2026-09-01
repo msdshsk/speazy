@@ -1,8 +1,11 @@
 [package]
 name = "shell"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Speazy -- tray, global hotkey and overlay for the spz-api service"
+authors = ["msdshsk"]
+license = "MIT"
+homepage = "https://github.com/msdshsk/speazy"
+repository = "https://github.com/msdshsk/speazy"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -20,14 +23,19 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # tray-icon: the resident indicator. image-png: so the tray can load our icon.
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
-# Small blocking HTTP client. The shell only ever makes three calls, so a full
-# async stack would be more machinery than the job needs.
+# Small blocking HTTP client. Three calls for the service, plus the setup
+# downloads -- which stream, so a full async stack still buys nothing.
 ureq = "3"
+# Setup verifies what it downloaded before the file takes its final name. A
+# truncated GGUF under the right name fails much later and much less clearly.
+sha2 = "0.10"
+# The llama.cpp release ships as a zip.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 # Only for ShowWindow(SW_SHOWNOACTIVATE): Tauri's show() activates the window,
 # which would move focus away from the app the text is about to be pasted into.
-windows-sys = { version = "0.60", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.60", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_Storage_FileSystem"] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

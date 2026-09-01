@@ -467,9 +467,13 @@ def main() -> int:
         server_url=url,
     )
 
-    # Guarantee the engine is torn down however we leave: a normal quit, a
-    # traceback, or a Ctrl+C. Without this, llama-server outlives the daemon
-    # and keeps a gigabyte resident with nothing driving it.
+    # Release the engine however we leave: a normal quit, a traceback, or a
+    # Ctrl+C. Note what this does *not* do any more -- the engine is built with
+    # a server_url, so it attaches to the shared llama-server and unload() is a
+    # no-op for it. Leaving that 1.2 GB up is deliberate: the daemon is the
+    # entry point that gets restarted repeatedly, and `spz-server stop` is how
+    # it is reclaimed. What this still tears down is the polish model, which is
+    # owned rather than shared.
     atexit.register(app.unload)
     try:
         app.load()

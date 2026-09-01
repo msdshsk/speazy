@@ -9,10 +9,17 @@
     spz-api        :8130   録音・変換・フィラー・語彙・ログ
     shell.exe             トレイ常駐・オーバーレイ・押しっぱなしキー
 
-  このスクリプトは spz-api を前面で実行したまま留まる。Ctrl+C で spz-api と
-  シェルが止まる。llama-server は共有サービスなので**止めない** —
-  他のフロントエンドが使っている可能性があるため。明示的に止めるには
-  `uv run spz-server stop`。
+  このスクリプトは spz-api を前面で実行したまま留まる。Ctrl+C で止まる。
+
+  規則は「**起こした側が解放する**」。起動前に llama-server が動いていたなら
+  相乗りしただけなので触らず、動いていなかったなら 1.2 GB を返す。
+  トレイから終了したときと結果が変わらないよう、シェル側の後始末
+  （service.rs の kill_tree）とここを揃えてある。
+
+  ★ `spz-server stop` は**記録されているサーバを、誰が起こしたかに関わらず**
+  止める。だから「元から動いていたか」をこのスクリプト自身が覚えておく必要が
+  ある。シェル側は プロセスツリーを辿るので、自分が起こしていないサーバには
+  そもそも到達しない（Windows の親子関係が判定を代わりにやってくれる）。
 
 .PARAMETER Key
   押しっぱなしキー。alt_r（既定）/ muhenkan（無変換）/ henkan（変換）/ vk:0x1D。
@@ -41,6 +48,21 @@ if (-not $NoShell -and -not $exe) {
 }
 if ($exe -eq $debug) {
     Write-Host "デバッグ版で起動します（リリース版は cargo build --release）" -ForegroundColor DarkYellow
+}
+
+# 起動前に llama-server が動いていたか。動いていたなら他の誰かのものなので、
+# 後始末では触らない。spz-api は「居れば相乗り、居なければ起こす」なので、
+# この 1 行が「起こしたのは自分か」の答えになる。
+$hadServer = $false
+$modelState = Join-Path (Join-Path $HOME ".speazy") "model-server.json"
+if (Test-Path $modelState) {
+    $modelPort = (Get-Content $modelState -Raw | ConvertFrom-Json).port
+    if ($modelPort) {
+        try {
+            Invoke-WebRequest "http://127.0.0.1:$modelPort/health" -TimeoutSec 2 -UseBasicParsing | Out-Null
+            $hadServer = $true
+        } catch {}
+    }
 }
 
 $shell = $null
@@ -86,5 +108,12 @@ finally {
         Stop-Process -Id $api.Id -Force -ErrorAction SilentlyContinue
         Write-Host "spz-api を停止しました"
     }
-    Write-Host "llama-server は共有サービスのため残しています（止めるなら uv run spz-server stop）"
+    if ($hadServer) {
+        Write-Host "llama-server は元から動いていたので残しています（止めるなら uv run spz-server stop）"
+    } else {
+        # シェルを Stop-Process で落とすと Tauri の終了処理は走らないので、
+        # llama-server は残る。ここで返さないと 1.2 GB が持ち主のいないまま残る。
+        uv run spz-server stop | Out-Null
+        Write-Host "llama-server を解放しました（このスクリプトで起こしたため）"
+    }
 }
