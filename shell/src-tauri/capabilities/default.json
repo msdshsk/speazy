@@ -1,10 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "設定ウィンドウとオーバーレイに必要な権限",
+  "description": "設定・セットアップ・オーバーレイの各ウィンドウに必要な権限",
   "windows": [
     "main",
-    "overlay"
+    "overlay",
+    "setup"
   ],
   "permissions": [
     "core:default",
@@ -12,6 +13,7 @@
     "core:window:allow-show",
     "core:window:allow-hide",
     "core:window:allow-set-position",
+    "core:window:allow-close",
     "core:event:allow-listen"
   ]
 }

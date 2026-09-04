@@ -1,6 +1,6 @@
 [project]
 name = "speazy"
-version = "0.1.0"
+version = "0.2.0"
 description = "CPU-only Japanese voice input for coding, with katakana-to-identifier correction"
 readme = "README.md"
 license = "MIT"

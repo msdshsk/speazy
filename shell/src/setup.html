@@ -182,7 +182,17 @@ $("run").onclick = async () => {
 };
 
 $("cancel").onclick = () => invoke("setup_cancel");
-$("close").onclick = () => window.__TAURI__.window.getCurrentWindow().close();
+
+$("close").onclick = async () => {
+  try {
+    await window.__TAURI__.window.getCurrentWindow().close();
+  } catch (e) {
+    // close() は権限が足りないと reject するだけで、握り潰すと「押しても何も
+    // 起きない」になる。実際それで一度バグとして報告された(capabilities に
+    // setup ウィンドウと allow-close が無かった)。黙らずに理由を出す。
+    show("ウィンドウを閉じられませんでした: " + e);
+  }
+};
 
 refresh();
 </script>

@@ -175,14 +175,14 @@ Hugging Face のキャッシュも `~/models/hf` に寄せてあるので、
 
 ```bash
 pwsh scripts/build_installer.ps1
-# -> shell/src-tauri/target/release/bundle/nsis/Speazy_0.1.0_x64-setup.exe
+# -> shell/src-tauri/target/release/bundle/nsis/Speazy_0.2.0_x64-setup.exe
 ```
 
 1. `packaging/spz-api.spec` で spz-api を PyInstaller で凍結する。Python
    ランタイムに加えて **PortAudio と libsndfile が同梱される**ので、入れる側に
    Python は要らない（72 MB / hidden import の指定は不要だった）
 2. `cargo tauri build` が `dist/spz-api/` をリソースとして NSIS に載せる。
-   出来上がりは 25.8 MB
+   出来上がりは 25.9 MB
 
 シェルは起動時に**同梱の spz-api を優先し**、無ければ従来どおり
 `uv run spz-api` に落ちる（`shell/src-tauri/src/service.rs` の `resolve`）。

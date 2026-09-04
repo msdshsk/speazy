@@ -20,6 +20,9 @@ data/eval/takes/
 dist/
 build/
 
+# アイコンの縮小見本。scripts/make_icon.py が毎回出す確認用で、成果物ではない
+shell/src-tauri/icons/preview-*.png
+
 # Tauri シェル
 shell/node_modules/
 shell/src-tauri/target/
